@@ -2,12 +2,14 @@
 
 import asyncio
 import json
+import threading
 
 import anthropic
 import httpx2
 import pytest
 
 from app.ask import AskFailed, ask
+from app.sandbox import run_sql
 from app.store import Store
 
 
@@ -98,3 +100,16 @@ def test_failures_become_safe_messages(shop, body, message):
     with pytest.raises(AskFailed, match=message) as caught:
         call(shop, body)
     assert "detail" not in str(caught.value)
+
+
+def test_queries_run_in_another_thread(shop, monkeypatch):
+    threads = []
+
+    def spy(path, sql):
+        threads.append(threading.get_ident())
+        return run_sql(path, sql)
+
+    monkeypatch.setattr("app.ask.run_sql", spy)
+    call(shop, reply(sql="SELECT profit FROM sales"), reply())
+    assert len(threads) == 2
+    assert threading.get_ident() not in threads

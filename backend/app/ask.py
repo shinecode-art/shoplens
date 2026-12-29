@@ -12,6 +12,7 @@ import anthropic
 from anthropic import transform_schema
 from anthropic.types.beta import BetaMessage
 from pydantic import BaseModel, Field, ValidationError
+from starlette.concurrency import run_in_threadpool
 
 from .config import settings
 from .reports import order_count
@@ -135,7 +136,7 @@ async def ask(
     if not draft.answerable:
         return Answer(answerable=False, sql="", explanation=draft.explanation, result=None)
     try:
-        return Answer(**draft.model_dump(), result=run_sql(path, draft.sql))
+        return Answer(**draft.model_dump(), result=await run_in_threadpool(run_sql, path, draft.sql))
     except QueryFailed as error:
         # One more try, in a fresh request that shows what went wrong.
         retry = f"{prompt}\n\nAn earlier query failed.\nQuery: {draft.sql}\nError: {error}\nWrite a corrected one."
@@ -143,6 +144,6 @@ async def ask(
     if not draft.answerable:
         return Answer(answerable=False, sql="", explanation=draft.explanation, result=None)
     try:
-        return Answer(**draft.model_dump(), result=run_sql(path, draft.sql))
+        return Answer(**draft.model_dump(), result=await run_in_threadpool(run_sql, path, draft.sql))
     except QueryFailed as error:
         raise AskFailed("No working query was found for this question. Please try rephrasing it.") from error

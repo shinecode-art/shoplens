@@ -1,0 +1,33 @@
+[project]
+name = "shoplens"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=2.25,<3",
+    "fastapi>=0.170,<1",
+    "openpyxl>=3.1,<4",
+    "pydantic-settings>=2.16,<3",
+    "python-multipart>=0.0.37",
+    "uvicorn[standard]>=0.58,<1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9.2,<10", "ruff>=0.17,<1"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "../evals"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]

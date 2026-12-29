@@ -1,0 +1,17 @@
+services:
+  backend:
+    build: backend
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-} # only free-form questions need it
+    volumes:
+      - uploads:/data
+
+  frontend:
+    build: frontend
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    depends_on:
+      - backend
+
+volumes:
+  uploads:

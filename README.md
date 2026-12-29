@@ -88,3 +88,7 @@ python ../evals/run.py     # makes at least 20 paid API calls
 - Column guesses are based on common header words. They have not been tested on real marketplace exports.
 - Only the first sheet of an Excel file is read.
 - The interface is in English. Questions can be in any language.
+
+## How it was made
+
+I built this with the help of AI coding assistants.

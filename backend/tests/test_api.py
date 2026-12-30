@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.ask import Answer, AskFailed
 from app.config import settings
-from app.main import create_app
+from app.main import DailyLimit, create_app
 from app.store import Store
 
 CSV = b"""Order ID,Date,Product,Qty,Total,Channel
@@ -119,3 +119,31 @@ def test_sample_is_stable_and_complete(client):
     assert report["skipped"] == {}
     assert list(report["excluded"]) == ["Cancelled"]
     assert len(shop["cards"]) == 5
+
+
+def test_refunds_and_missing_details_are_counted_correctly(client):
+    data = b"""Order ID,Date,Product,Qty,Total,Channel
+A1,2026-01-05,Kaya,1,20.00,Online
+,2026-01-06,Kopi,1,10.00,
+,2026-01-07,Kopi,1,5.00-,
+"""
+    shop = upload(client, data).json()
+    # Each row without an order number is one order.
+    assert shop["summary"] == {"sales": 25.0, "orders": 3, "average_order": 8.33}
+    cards = {card["title"]: card["result"]["rows"] for card in shop["cards"]}
+    assert cards["Where do my sales come from?"] == [["Online", 20.0], ["Not given", 5.0]]
+
+
+def test_the_daily_limit_starts_again_the_next_day(monkeypatch):
+    now = 1_800_000_000
+    monkeypatch.setattr("app.main.time.time", lambda: now)
+    limit = DailyLimit(2)
+    assert [limit.take() for _ in range(3)] == [True, True, False]
+    now += 86_400
+    assert limit.take()
+
+
+def test_a_damaged_upload_is_treated_as_missing(client, store):
+    shop = upload(client).json()
+    (store.folder / f"{shop['id']}.json").write_text("{")
+    assert client.get(f"/api/datasets/{shop['id']}").status_code == 404

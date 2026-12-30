@@ -26,7 +26,8 @@ def test_columns_are_recognised_in_english_and_malay():
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
-        ("RM 1,234.50", 1234.5), ("12", 12), ("-5.00", -5), ("(5.00)", -5), (7, 7), ("1,234,567", 1234567),
+        ("RM 1,234.50", 1234.5), ("12", 12), ("-5.00", -5), ("(5.00)", -5), ("-(5.00)", -5), (7, 7), ("1,234,567", 1234567),
+        ("5.00-", -5), ("RM 1,234.50-", -1234.5), ("(5.00", None), ("5.00)", None), ("--5", None), ("-5-", None),
         ("1.234,50", None), ("12,34", None), ("abc", None), ("", None), (None, None), (True, None), (float("nan"), None),
     ],
 )  # fmt: skip
@@ -120,3 +121,16 @@ def test_unusable_files(data, message):
 def test_a_column_cannot_be_used_twice():
     with pytest.raises(ImportFailed, match="twice"):
         clean_rows([["2026-01-01", "A", "1"]], {"sold_on": 0, "product": 1, "amount": 2, "quantity": 2})
+
+
+def test_tabs_and_older_windows_text_are_read():
+    rows, _ = load("Date\tProduct\tTotal\n2026-01-01\tCafé, large\t5\n".encode("cp1252"))
+    assert rows == [(None, "2026-01-01", "Café, large", None, 5.0, None)]
+
+
+def test_excel_files_that_unpack_too_large_are_refused(monkeypatch):
+    out = io.BytesIO()
+    Workbook().save(out)
+    monkeypatch.setattr("app.importer.MAX_UNZIPPED", 100)
+    with pytest.raises(ImportFailed, match="too large once unpacked"):
+        read_table(out.getvalue(), 1000)

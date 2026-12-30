@@ -46,6 +46,8 @@ def call(shop, *replies):
     def respond(request):
         sent.append(json.loads(request.content))
         body = waiting.pop(0)
+        if isinstance(body, Exception):
+            raise body
         if isinstance(body, int):
             return httpx2.Response(body, json={"type": "error", "error": {"type": "api_error", "message": "detail"}})
         return httpx2.Response(200, headers={"content-type": "text/event-stream"}, content=body)
@@ -94,6 +96,7 @@ def test_a_failed_query_gets_one_second_try(shop):
         (401, "not set up"),
         (429, "busy"),
         (500, "returned an error"),
+        (httpx2.ConnectError("detail"), "could not be reached"),
     ],
 )
 def test_failures_become_safe_messages(shop, body, message):
@@ -113,3 +116,8 @@ def test_queries_run_in_another_thread(shop, monkeypatch):
     call(shop, reply(sql="SELECT profit FROM sales"), reply())
     assert len(threads) == 2
     assert threading.get_ident() not in threads
+
+
+def test_the_second_try_can_say_there_is_no_answer(shop):
+    answer, sent = call(shop, reply(sql="SELECT profit FROM sales"), reply(sql="", answerable=False))
+    assert (answer.answerable, answer.result, len(sent)) == (False, None, 2)

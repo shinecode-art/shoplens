@@ -126,18 +126,23 @@ def guess_mapping(headers: list[str]) -> dict[str, int | None]:
     return mapping
 
 
+# Some programs write the minus sign last, as in 5.00-, and others use brackets.
+_NUMBER = re.compile(r"(-?)(\(?)((?:\d{1,12}|\d{1,3}(?:,\d{3}){1,3})(?:\.\d+)?)(\)?)(-?)")
+
+
 def parse_number(value) -> float | None:
     if isinstance(value, bool) or value is None:
         return None
     if isinstance(value, int | float):
         return float(value) if abs(value) < 1e12 else None
-    text = re.sub(r"(?i)rm|myr|\s", "", str(value))
-    negative = text.startswith("-") or (text.startswith("(") and text.endswith(")"))
-    text = text.strip("-()")
-    if not re.fullmatch(r"(\d{1,12}|\d{1,3}(,\d{3}){1,3})(\.\d+)?", text):
+    match = _NUMBER.fullmatch(re.sub(r"(?i)rm|myr|\s", "", str(value)))
+    if not match:
         return None
-    number = float(text.replace(",", ""))
-    return -number if negative else number
+    minus, opened, digits, closed, last_minus = match.groups()
+    if bool(opened) != bool(closed) or (minus and last_minus):
+        return None
+    number = float(digits.replace(",", ""))
+    return -number if minus or opened or last_minus else number
 
 
 _NUMERIC_DATE = re.compile(r"(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)")

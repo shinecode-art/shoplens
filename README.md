@@ -72,6 +72,13 @@ pytest
 
 The tests use a fake AI server, so they are free.
 
+```
+cd frontend
+npm test
+```
+
+These check when a result may be drawn as a chart, how numbers and dates are written, and the calls to the server. The screens themselves have no automated tests yet.
+
 ## Accuracy
 
 **Not measured yet.** `evals/` has 20 questions about the example shop: 14 in English and 2 in Malay that can be answered, and 4 that cannot. The runner compares results with a reference query, not SQL text, because many different queries are correct.
